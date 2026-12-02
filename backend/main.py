@@ -75,10 +75,13 @@ def _prune_sessions() -> None:
 @app.middleware("http")
 async def session_cookie_middleware(request: Request, call_next):
     response = await call_next(request)
-    if request.url.path in ("/", "/index.html"):
+    path = request.url.path
+    if path in ("/", "/index.html"):
         sid = request.cookies.get(COOKIE)
         if not (sid and _SID_RE.match(sid)):
             response.set_cookie(COOKIE, secrets.token_hex(16), max_age=7 * 24 * 60 * 60, httponly=True, samesite="lax", path="/")
+    if path in ("/", "/index.html") or path.endswith((".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
