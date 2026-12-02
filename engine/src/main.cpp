@@ -82,7 +82,9 @@ static std::string cmdConfigure(FileManager& fm, const Args& a) {
         d->configure(toInt(f[1], "enabled", 0, 1) == 1, toInt(f[2], "level", 0, 100));
     }
     fm.saveOrganization(org);
-    return stateJson(org, fm.loadHistory());
+    const IncidentHistory h = fm.loadHistory();
+    fm.saveStats(h, RiskAnalyzer(org).securityScore());
+    return stateJson(org, h);
 }
 
 static std::string cmdLaunch(FileManager& fm, const Args& a) {
@@ -109,7 +111,9 @@ static std::string cmdRepair(FileManager& fm, const Args&) {
     Organization org = fm.loadOrganization();
     for (Asset* asset : org.assets()) asset->repair();
     fm.saveOrganization(org);
-    return stateJson(org, fm.loadHistory());
+    const IncidentHistory h = fm.loadHistory();
+    fm.saveStats(h, RiskAnalyzer(org).securityScore());
+    return stateJson(org, h);
 }
 
 static std::string cmdHistory(FileManager& fm, const Args& a) {

@@ -56,7 +56,11 @@ public:
         r.healthAfter = target->health();
         r.scoreAfter = RiskAnalyzer(org_).securityScore();
 
-        r.recommendation = RecommendationEngine::bestFor(org_, attack).text;
+        const Recommendation best = RecommendationEngine::bestFor(org_, attack);
+        r.recommendation = best.text;
+        r.recDefenseKey = best.defenseKey;
+        r.recDefenseName = best.defenseName;
+        r.recTargetLevel = best.targetLevel;
         if (target->vulnerability() > 0.6) r.recommendation += " Also harden " + target->name() + " (vulnerability above 60%).";
         return r;
     }

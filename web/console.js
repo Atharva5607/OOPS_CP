@@ -3,7 +3,8 @@
    Every number still comes from the C++ engine; this file only draws it and sends clicks to the API. */
 const HP_HEX = (h) => (h > 75 ? 0x34d399 : h > 45 ? 0xfbbf24 : 0xf43f5e);
 const SHELL_HEX = [0x4fc3ff, 0x6aa5ff, 0x8a6bff, 0x4fc3ff, 0x6aa5ff, 0x8a6bff, 0x4fc3ff];
-const HUD = { stage: null, busy: false, draft: {}, saveTimer: 0, mounted: false, dockSig: '' };
+const DEF_SHORT = { firewall: 'Firewall', ids: 'IDS', antivirus: 'Antivirus', mfa: 'MFA', encryption: 'Encryption', training: 'Training', backup: 'Backup' };
+const HUD = { stage: null, busy: false, draft: {}, saveTimer: 0, mounted: false, dockSig: '', collapsed: { l: false, r: false, b: false } };
 const DRAWER_TITLES = { organization: 'Organization', history: 'Incident history', analytics: 'Analytics & risk', reports: 'Reports' };
 
 /* =============================== 3D stage =============================== */
@@ -225,22 +226,46 @@ function hudHtml() {
   const nav = [['organization', 'building', 'Organization'], ['history', 'history', 'History'], ['analytics', 'chart', 'Analytics'], ['reports', 'file', 'Reports']];
   return `
     <canvas id="c3d" aria-label="3D model of the organization. Drag to orbit, scroll to zoom, click a node to target it."></canvas><div class="vig"></div>
-    <div class="hud">
+    <div class="hud" id="hud">
       <header class="htop glass">
-        <a class="logo" href="#/"><div class="mark">${ic('shield')}</div><span class="w">SENTINEL</span></a>
+        <a class="logo" href="#/" title="Back to overview"><div class="mark">${ic('shield')}</div><span class="w">SENTINEL</span></a>
         <div class="hmid" id="hmid"></div>
-        <nav class="hnav" aria-label="Screens">${nav.map(([k, i, l]) => `<a href="#/${k}" data-r="${k}" title="${l}">${ic(i)}<span>${l}</span></a>`).join('')}
-          <button id="hrepair" title="Restore every asset to full health">${ic('wrench')}<span>Repair</span></button></nav>
+        <div class="hright">
+          <nav class="hnav" aria-label="Screens">${nav.map(([k, i, l]) => `<a href="#/${k}" data-r="${k}" title="${l}">${ic(i)}<span>${l}</span></a>`).join('')}</nav>
+          <button class="hact" id="hrepair" title="Restore every asset to full health">${ic('wrench')}<span>Repair</span></button>
+        </div>
       </header>
-      <aside class="hl glass" id="hl" aria-label="Attack arsenal"></aside>
-      <aside class="hr glass" id="hr" aria-label="Target and launch"><div id="htgt"></div>
-        <label class="seedrow"><span>Seed</span><input id="hseed" class="input mono" type="number" min="0" placeholder="random"></label><div id="hfeed"></div></aside>
+      <div class="panel-l" id="panel-l">
+        <aside class="hl glass" id="hl" aria-label="Attack arsenal"></aside>
+        <button class="hud-tab tab-l glass" id="tgl-l" type="button" aria-expanded="true" aria-controls="hl" title="Hide Attack Arsenal">${ic('target')}<span class="chev">${ic('chevL')}</span></button>
+      </div>
+      <div class="panel-r" id="panel-r">
+        <button class="hud-tab tab-r glass" id="tgl-r" type="button" aria-expanded="true" aria-controls="hr" title="Hide Target & Launch">${ic('server')}<span class="chev">${ic('chevR')}</span></button>
+        <aside class="hr glass" id="hr" aria-label="Target and launch"><div id="htgt"></div>
+          <label class="seedrow"><span>Seed</span><input id="hseed" class="input mono" type="number" min="0" placeholder="random"></label><div id="hfeed"></div></aside>
+      </div>
       <section class="hres" id="hres" aria-live="polite"></section>
-      <footer class="hdock" id="hdock" aria-label="Defense layers"></footer>
+      <div class="panel-b" id="panel-b">
+        <button class="hud-tab tab-b glass" id="tgl-b" type="button" aria-expanded="true" aria-controls="hdock" title="Hide Defenses">${ic('shield')}<span id="def-cnt">Defenses</span><span class="chev">${ic('chevD')}</span></button>
+        <footer class="hdock glass" id="hdock" aria-label="Defense layers"></footer>
+      </div>
       <div class="tip" id="tip"></div>
       <div class="hempty glass" id="hempty"></div>
     </div>
     <aside class="drawer" id="drawer" aria-hidden="true"><header><h2 id="dtitle"></h2><button class="btn sm" id="dclose">${ic('x')} Close</button></header><div id="view"></div></aside>`;
+}
+
+function togglePanel(side, force) {
+  const next = typeof force === 'boolean' ? force : !HUD.collapsed[side];
+  HUD.collapsed[side] = next;
+  const labels = { l: 'Attack Arsenal', r: 'Target & Launch', b: 'Defenses' };
+  const panel = $('#panel-' + side), btn = $('#tgl-' + side);
+  if (panel) panel.classList.toggle('collapsed', next);
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(!next));
+    btn.title = `${next ? 'Show' : 'Hide'} ${labels[side]}`;
+  }
+  if (side === 'b' && $('#hud')) $('#hud').classList.toggle('dock-collapsed', next);
 }
 
 function mountConsole() {
@@ -253,11 +278,23 @@ function mountConsole() {
     HUD.stage.onPick = (name) => { S.selTarget = name; syncTarget(); };
     HUD.stage.onHover = (name, x, y) => { const t = $('#tip'); t.style.opacity = name ? 1 : 0; if (name) { t.textContent = name; t.style.transform = `translate(${x + 14}px, ${y + 14}px)`; } };
   } else document.body.classList.add('no-gl');
+  ['l', 'r', 'b'].forEach((s) => {
+    $('#tgl-' + s).onclick = () => togglePanel(s);
+    togglePanel(s, HUD.collapsed[s]);
+  });
   $('#hl').onclick = (e) => { const b = e.target.closest('.arm'); if (b) { S.selAttack = b.dataset.k; renderArsenal(); renderTarget(); } };
   $('#hr').onclick = (e) => { const c = e.target.closest('.achip'); if (c) { S.selTarget = c.dataset.name; syncTarget(); } if (e.target.closest('#hfire')) launch(); };
   $('#hdock').onclick = (e) => { const sw = e.target.closest('.switch'); if (sw) { const k = sw.closest('.dk').dataset.k; HUD.draft[k].enabled = !HUD.draft[k].enabled; dockChanged(k); } };
   $('#hdock').oninput = (e) => { if (e.target.type === 'range') { const k = e.target.closest('.dk').dataset.k; HUD.draft[k].level = +e.target.value; dockChanged(k); } };
-  $('#hrepair').onclick = async () => { try { S.state = await api('/repair', 'POST'); toast('All assets restored to full health'); syncConsole(); } catch (err) { toast(err.message, 'err'); } };
+  $('#hrepair').onclick = async () => {
+    try {
+      S.state = await api('/repair', 'POST');
+      toast('All assets restored to full health');
+      syncConsole();
+      const key = location.hash.replace(/^#\/?/, '');
+      if ($('#drawer').classList.contains('open') && ROUTES[key] && ROUTES[key].fn) ROUTES[key].fn($('#view'));
+    } catch (err) { toast(err.message, 'err'); }
+  };
   $('#dclose').onclick = () => { location.hash = '#/dashboard'; };
   addEventListener('keydown', onKey);
 }
@@ -292,7 +329,7 @@ function updateChrome() { syncConsole(); }  // used by the drawer screens after 
 function syncConsole() {
   if (!HUD.mounted) return;
   const has = !!S.state;
-  ['hl', 'hr', 'hdock'].forEach((id) => $('#' + id).classList.toggle('gone', !has));
+  ['panel-l', 'panel-r', 'panel-b', 'hrepair'].forEach((id) => $('#' + id).classList.toggle('gone', !has));
   const he = $('#hempty');
   he.classList.toggle('gone', has);
   if (!has) {
@@ -315,13 +352,16 @@ function syncTarget() { renderTarget(); if (HUD.stage) HUD.stage.setTarget(S.sel
 function renderTop() {
   const o = S.state.organization, r = S.state.risk, st = S.hstats || { total: 0, blocked: 0, successful: 0 };
   $('#hmid').innerHTML = `
-    <div class="ohd"><b>${esc(o.name)}</b><span class="mono">POLICY L${o.securityLevel} · ${o.assets.length} ASSETS · ${o.employees} STAFF</span></div>
-    <div class="tele"><div class="tring">${ring(r.score, 56)}<span>SCORE</span></div>
-      <div class="tt"><b class="mono" style="color:${scoreColor(o.averageHealth)}">${Math.round(o.averageHealth)}%</b><span>HEALTH</span></div>
-      <div class="tt"><b class="mono">${st.total}</b><span>ATTACKS</span></div>
-      <div class="tt"><b class="mono" style="color:var(--green)">${st.blocked}</b><span>BLOCKED</span></div>
-      <div class="tt"><b class="mono" style="color:var(--red)">${st.successful}</b><span>BREACHED</span></div></div>
-    <span class="badge t-${r.threat}"><span class="pulse-dot"></span>${r.threat}</span>`;
+    <div class="ohd"><b>${esc(o.name)}</b><span class="mono">L${o.securityLevel} · ${o.assets.length} ASSETS · ${o.employees} STAFF</span></div>
+    <div class="tele">
+      <div class="tscore">${ring(r.score, 34)}<div class="tmeta"><span>SCORE</span><span class="badge t-${r.threat}"><span class="pulse-dot"></span>${r.threat}</span></div></div>
+      <div class="tcells">
+        <div class="tt"><span>HEALTH</span><b class="mono" style="color:${scoreColor(o.averageHealth)}">${Math.round(o.averageHealth)}%</b></div>
+        <div class="tt"><span>ATTACKS</span><b class="mono">${st.total}</b></div>
+        <div class="tt"><span>BLOCKED</span><b class="mono" style="color:var(--green)">${st.blocked}</b></div>
+        <div class="tt"><span>BREACHED</span><b class="mono" style="color:var(--red)">${st.successful}</b></div>
+      </div>
+    </div>`;
 }
 
 function renderArsenal() {
@@ -332,11 +372,13 @@ function renderArsenal() {
 
 function renderTarget() {
   const org = S.state.organization, a = org.assets.find((x) => x.name === S.selTarget), atk = S.state.attacks.find((x) => x.key === S.selAttack);
-  $('#htgt').innerHTML = `<h3>${ic('server')}Target</h3>
-    <div class="tgt"><div class="hd">${ic(ASSET_ICON[a.type])}<div><b>${esc(a.name)}</b><span class="mono">${esc(a.type)} · criticality ${a.criticality}</span></div></div>
-      <div class="row"><span>Health</span><b class="mono">${Math.round(a.health)}%</b></div>${meter(a.health)}
-      <div class="row"><span>Vulnerability</span><b class="mono">${Math.round(a.vulnerability * 100)}%</b></div>${meter(a.vulnerability * 100, a.vulnerability > 0.6 ? 'var(--red)' : a.vulnerability > 0.4 ? 'var(--amber)' : 'var(--green)')}</div>
-    <div class="chips2" role="group" aria-label="Choose target">${org.assets.map((x) => `<button class="achip ${x.name === S.selTarget ? 'sel' : ''}" data-name="${esc(x.name)}" title="${esc(x.name)}"><i style="background:${HEX(HP_HEX(x.health))}"></i>${ic(ASSET_ICON[x.type])}</button>`).join('')}</div>
+  $('#htgt').innerHTML = `<h3>${ic('server')}Target <small class="mono">${org.assets.length} assets</small></h3>
+    <div class="tgt"><div class="hd">${ic(ASSET_ICON[a.type])}<div><b>${esc(a.name)}</b><span class="mono">${esc(a.type)} · crit ${a.criticality}</span></div></div>
+      <div class="tmetrics">
+        <div><div class="row"><span>Health</span><b class="mono">${Math.round(a.health)}%</b></div>${meter(a.health)}</div>
+        <div><div class="row"><span>Vuln</span><b class="mono">${Math.round(a.vulnerability * 100)}%</b></div>${meter(a.vulnerability * 100, a.vulnerability > 0.6 ? 'var(--red)' : a.vulnerability > 0.4 ? 'var(--amber)' : 'var(--green)')}</div>
+      </div></div>
+    <div class="chips2" role="group" aria-label="Choose target">${org.assets.map((x) => `<button class="achip ${x.name === S.selTarget ? 'sel' : ''}" data-name="${esc(x.name)}" title="${esc(x.name)} (${Math.round(x.health)}%)"><i style="background:${HEX(HP_HEX(x.health))}"></i>${ic(ASSET_ICON[x.type])}</button>`).join('')}</div>
     <button class="btn danger fire" id="hfire" ${HUD.busy ? 'disabled' : ''}>${HUD.busy ? '<span class="spin"></span> Incoming…' : `${ic('play')} Launch ${esc(atk.name)}`}</button>`;
 }
 const HEX = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -352,46 +394,59 @@ function syncDock(org) {
   const sig = org.defenses.map((d) => d.key).join();
   if (sig !== HUD.dockSig) {
     HUD.dockSig = sig;
-    $('#hdock').innerHTML = org.defenses.map((d) => `<div class="dk glass" data-k="${d.key}" title="${esc(DEF_DESC[d.key] || '')}">
-      <div class="dkh">${ic(DEF_ICON[d.key])}<span>${esc(d.name)}</span><button class="switch" role="switch" aria-label="Enable ${esc(d.name)}"></button></div>
-      <input type="range" min="0" max="100" step="5" aria-label="${esc(d.name)} level"><div class="lv mono"></div></div>`).join('');
+    $('#hdock').innerHTML = org.defenses.map((d) => `<div class="dk" data-k="${d.key}" title="${esc(d.name)}${DEF_DESC[d.key] ? ' — ' + esc(DEF_DESC[d.key]) : ''}">
+      <div class="dkh">${ic(DEF_ICON[d.key])}<span>${esc(DEF_SHORT[d.key] || d.name)}</span><button class="switch" role="switch" aria-label="Enable ${esc(d.name)}"></button></div>
+      <div class="dkc"><input type="range" min="0" max="100" step="5" aria-label="${esc(d.name)} level"><span class="lv mono"></span></div></div>`).join('');
   }
   if (HUD.saveTimer) return;  // the user is mid-edit; do not overwrite their draft
   org.defenses.forEach((d) => { HUD.draft[d.key] = { enabled: d.enabled, level: d.level }; paintDk(d.key); });
+  updateDefCount();
+}
+function updateDefCount() {
+  const vals = Object.values(HUD.draft), on = vals.filter((x) => x.enabled).length, el = $('#def-cnt');
+  if (el && vals.length) el.textContent = `Defenses · ${on}/${vals.length}`;
 }
 function paintDk(k) {
   const el = $(`.dk[data-k="${k}"]`), s = HUD.draft[k];
   if (!el) return;
   el.classList.toggle('off', !s.enabled);
   const sw = $('.switch', el); sw.classList.toggle('on', s.enabled); sw.setAttribute('aria-checked', s.enabled);
-  $('input', el).value = s.level; $('.lv', el).textContent = s.enabled ? `${s.level}%` : 'OFF';
+  const rng = $('input', el); rng.value = s.level; rng.style.setProperty('--p', `${s.enabled ? s.level : 0}%`);
+  $('.lv', el).textContent = s.enabled ? `${s.level}%` : 'OFF';
 }
 function dockChanged(k) {
   paintDk(k);
+  updateDefCount();
   const d = S.state.organization.defenses.find((x) => x.key === k);  // preview the shell instantly
   Object.assign(d, HUD.draft[k]);
   if (HUD.stage) HUD.stage.setOrg(S.state.organization);
   queueSave();
 }
 function queueSave(delay = 350) { clearTimeout(HUD.saveTimer); HUD.saveTimer = setTimeout(saveDefenses, delay); }
-async function saveDefenses() {
+function saveDefenses() {
   HUD.saveTimer = 0;
-  try {
-    S.state = await api('/configure-defense', 'POST', { defenses: Object.entries(HUD.draft).map(([key, s]) => ({ key, ...s })) });
-    renderTop(); renderFeed();
-    if (HUD.stage) HUD.stage.setOrg(S.state.organization);
-  } catch (err) { toast(err.message, 'err'); await refresh(); syncConsole(); }
+  const p = (async () => {
+    try {
+      S.state = await api('/configure-defense', 'POST', { defenses: Object.entries(HUD.draft).map(([key, s]) => ({ key, ...s })) });
+      renderTop(); renderFeed();
+      if (HUD.stage) HUD.stage.setOrg(S.state.organization);
+    } catch (err) { toast(err.message, 'err'); await refresh(); syncConsole(); }
+    finally { if (HUD.savePromise === p) HUD.savePromise = null; }
+  })();
+  HUD.savePromise = p;
+  return p;
 }
 
 /* ---- the attack ---- */
 async function launch() {
   if (HUD.busy || !S.state) return;
   HUD.busy = true; renderTarget(); $('#hres').innerHTML = '';
-  const before = S.state.risk.score, orgBefore = S.state.organization;
   try {
+    if (HUD.saveTimer) { clearTimeout(HUD.saveTimer); await saveDefenses(); }
+    else if (HUD.savePromise) await HUD.savePromise;
+    const before = S.state.risk.score, orgBefore = S.state.organization;
     const body = { attack: S.selAttack, target: S.selTarget }, seed = $('#hseed').value;
     if (seed !== '') body.seed = +seed;
-    if (HUD.saveTimer) { clearTimeout(HUD.saveTimer); await saveDefenses(); }
     const out = await api('/launch-attack', 'POST', body);
     if (HUD.stage) await HUD.stage.fire(out.result, orgBefore);
     S.state = out.state; S.last = out.result;
@@ -402,25 +457,35 @@ async function launch() {
 
 function showResult(r, before) {
   const col = outcomeColor(r.outcome), pS = r.probability * 60, pP = r.probability * 40, delta = r.scoreAfter - before;
-  const head = { SUCCESSFUL: ['alert', 'Breached', `${esc(r.target)} lost ${r.damage} health.`], PARTIALLY_BLOCKED: ['alert', 'Partially blocked', `${esc(r.target)} lost ${r.damage} health.`],
+  const dmgText = r.damage > 0 ? `${esc(r.target)} lost ${r.damage} health.` : `${esc(r.target)} is already offline (0% health).`;
+  const head = { SUCCESSFUL: ['alert', 'Breached', dmgText], PARTIALLY_BLOCKED: ['alert', 'Partially blocked', dmgText],
     BLOCKED: ['shieldcheck', 'Blocked', `${esc(r.target)} was not harmed.`] }[r.outcome];
-  const rec = S.state.recommendations.find((x) => x.attack === r.attack && x.defenseKey);
-  $('#hres').innerHTML = `<div class="rescard glass fade">
-    <button class="x" id="hresx" aria-label="Dismiss result">${ic('x')}</button>
-    <div class="rhead" style="color:${col}">${ic(head[0])}<div><b>${r.attack} · ${head[1]}</b><span>${head[2]}</span></div>
-      <em class="mono" style="color:${delta < -0.05 ? 'var(--red)' : 'var(--muted)'}">score ${Math.round(before)} → ${Math.round(r.scoreAfter)}</em></div>
-    <div class="odds"><i style="width:${pS}%;background:var(--red)"></i><i style="width:${pP}%;background:var(--amber)"></i><i style="flex:1;background:var(--green)"></i><span class="mk" id="mk" style="left:0"></span></div>
-    <div class="legend"><span><i style="background:var(--red)"></i>Breach ${pS.toFixed(0)}%</span><span><i style="background:var(--amber)"></i>Partial ${pP.toFixed(0)}%</span><span><i style="background:var(--green)"></i>Blocked ${(100 - r.probability * 100).toFixed(0)}%</span>
-      <span class="mono dim">roll ${r.roll.toFixed(3)}</span></div>
+  const m = /^(?:Enable|Raise)\s+(.+?)\s+to\s+(\d+)%/.exec(r.recommendation || '');
+  const matchedDef = m && S.state.organization.defenses.find((d) => d.name === m[1]);
+  const rec = r.recDefenseKey
+    ? { defenseKey: r.recDefenseKey, defense: r.recDefense, target: r.recTargetLevel || 80 }
+    : matchedDef
+      ? { defenseKey: matchedDef.key, defense: matchedDef.name, target: +m[2] }
+      : S.state.recommendations.find((x) => x.attack === r.attack && x.defenseKey);
+  $('#hres').innerHTML = `<div class="rescard glass fade" style="--oc:${col}">
+    <div class="rhead">
+      <div class="ric">${ic(head[0])}</div>
+      <div class="rtit"><b>${esc(r.attack)} <span class="badge o-${r.outcome}">${head[1]}</span></b><span>${head[2]}</span></div>
+      <em class="rscore mono" style="color:${delta < -0.05 ? 'var(--red)' : 'var(--muted)'}">SCORE ${Math.round(before)} → ${Math.round(r.scoreAfter)}</em>
+      <button class="x" id="hresx" aria-label="Dismiss result">${ic('x')}</button>
+    </div>
+    <div class="odds"><div class="odds-bar"><i style="width:${pS}%;background:var(--red)"></i><i style="width:${pP}%;background:var(--amber)"></i><i style="flex:1;background:var(--green)"></i></div><span class="mk" id="mk" style="left:0"></span></div>
+    <div class="legend mono"><span><i style="background:var(--red)"></i>Breach ${pS.toFixed(0)}%</span><span><i style="background:var(--amber)"></i>Partial ${pP.toFixed(0)}%</span><span><i style="background:var(--green)"></i>Blocked ${(100 - r.probability * 100).toFixed(0)}%</span>
+      <span class="rroll dim">ROLL ${r.roll.toFixed(3)}</span></div>
     <div class="rstats"><div><small>ATTACK</small><b class="mono" style="color:var(--red)">${r.attackStrength}</b></div><div><small>DEFENSE</small><b class="mono" style="color:var(--cyan)">${r.defenseStrength}</b></div>
       <div><small>DAMAGE</small><b class="mono">${r.damage}</b></div><div><small>HEALTH</small><b class="mono">${Math.round(r.healthAfter)}%</b></div></div>
-    <div class="reco">${ic('bulb')}<div>${esc(r.recommendation)}</div>${rec ? `<button class="btn primary sm" id="happly">${ic('check')} Apply</button>` : ''}</div></div>`;
+    <div class="reco">${ic('bulb')}<div>${esc(r.recommendation)}</div>${rec ? `<button class="apply-btn" id="happly">${ic('check')} Apply</button>` : ''}</div></div>`;
   setTimeout(() => { const mk = $('#mk'); if (mk) mk.style.left = `${r.roll * 100}%`; }, 80);
   $('#hresx').onclick = () => { $('#hres').innerHTML = ''; };
-  if (rec) $('#happly').onclick = () => {  // one click: raise the suggested defense to 80% and re-score
+  if (rec) $('#happly').onclick = () => {  // one click: raise the suggested defense to the recommended level and re-score
     const cur = HUD.draft[rec.defenseKey];
-    HUD.draft[rec.defenseKey] = { enabled: true, level: Math.max(cur ? cur.level : 0, 80) };
-    dockChanged(rec.defenseKey); clearTimeout(HUD.saveTimer); queueSave(0);
+    HUD.draft[rec.defenseKey] = { enabled: true, level: Math.max(cur ? cur.level : 0, rec.target || 80) };
+    dockChanged(rec.defenseKey); clearTimeout(HUD.saveTimer); saveDefenses();
     toast(`${rec.defense} raised to ${HUD.draft[rec.defenseKey].level}%`); $('#hres').innerHTML = '';
   };
 }

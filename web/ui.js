@@ -33,12 +33,15 @@ const ICONS = {
   phone: 'M7 3h10v18H7zM11 18h2',
   bulb: 'M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z',
   arrow: 'M5 12h14M13 6l6 6-6 6',
+  chevL: 'M15 6l-6 6 6 6',
+  chevR: 'M9 6l6 6-6 6',
+  chevD: 'M6 9l6 6 6-6',
 };
 const ATK_ICON = { phishing: 'mail', bruteforce: 'key', malware: 'bug', ransomware: 'skull', sqli: 'db', ddos: 'wifi', zeroday: 'zap' };
 const DEF_ICON = { firewall: 'flame', ids: 'eye', antivirus: 'shieldcheck', mfa: 'phone', encryption: 'lock', training: 'cap', backup: 'cloud' };
 const ASSET_ICON = { server: 'server', database: 'db', employee: 'users', network: 'network' };
 const ATK_SHORT = { phishing: 'PH', bruteforce: 'BF', malware: 'MW', ransomware: 'RW', sqli: 'SQ', ddos: 'DD', zeroday: '0D' };
-const OUTCOME_LABEL = { BLOCKED: 'Blocked', PARTIALLY_BLOCKED: 'Partially blocked', SUCCESSFUL: 'Successful' };
+const OUTCOME_LABEL = { BLOCKED: 'Blocked', PARTIALLY_BLOCKED: 'Partial', SUCCESSFUL: 'Breached' };
 
 const ic = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ICONS.shield}"/></svg>`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,12 +58,12 @@ function meter(value, color) {
 }
 
 function ring(score, size = 140) {
-  const r = size / 2 - 12, c = 2 * Math.PI * r, col = scoreColor(score), m = size / 2;
+  const sw = size <= 40 ? 3.5 : size <= 60 ? 5.5 : 10, r = size / 2 - (sw / 2 + (size <= 40 ? 2 : 4)), c = 2 * Math.PI * r, col = scoreColor(score), m = size / 2;
   return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="Score ${Math.round(score)} of 100">
-    <circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="rgba(130,165,255,.12)" stroke-width="10"/>
-    <circle class="arc" style="--full:${c};stroke-dashoffset:${c * (1 - score / 100)};filter:drop-shadow(0 0 7px ${col})" cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round"
+    <circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="rgba(130,165,255,.14)" stroke-width="${sw}"/>
+    <circle class="arc" style="--full:${c};stroke-dashoffset:${c * (1 - score / 100)};filter:drop-shadow(0 0 ${size <= 40 ? 4 : 7}px ${col})" cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round"
       stroke-dasharray="${c}" transform="rotate(-90 ${m} ${m})"/>
-    <text x="${m}" y="${m}" text-anchor="middle" dominant-baseline="central" font-size="${size * 0.27}">${Math.round(score)}</text></svg>`;
+    <text x="${m}" y="${m}" text-anchor="middle" dominant-baseline="central" font-size="${size * (size <= 40 ? 0.34 : 0.28)}">${Math.round(score)}</text></svg>`;
 }
 
 /* rows: [{name, a, b}]  a = attack power, b = defense strength (both 0..100) */

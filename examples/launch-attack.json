@@ -38,7 +38,10 @@
         "strength": 6.5
       }
     ],
-    "recommendation": "Enable Intrusion Detection to 80% - protection against Ransomware rises from 64% to 77%."
+    "recommendation": "Enable Intrusion Detection to 80% - protection against Ransomware rises from 64% to 77%.",
+    "recDefenseKey": "ids",
+    "recDefense": "Intrusion Detection",
+    "recTargetLevel": 80
   },
   "state": {
     "ok": true,
@@ -319,6 +322,7 @@
       {
         "defenseKey": "training",
         "defense": "Awareness Training",
+        "targetLevel": 80,
         "attack": "Phishing",
         "priority": "MEDIUM",
         "text": "Enable Awareness Training to 80% - protection against Phishing rises from 47% to 73%.",
@@ -328,6 +332,7 @@
       {
         "defenseKey": "ids",
         "defense": "Intrusion Detection",
+        "targetLevel": 80,
         "attack": "SQL Injection",
         "priority": "MEDIUM",
         "text": "Enable Intrusion Detection to 80% - protection against SQL Injection rises from 49% to 74%.",
@@ -337,6 +342,7 @@
       {
         "defenseKey": "",
         "defense": "Recovery",
+        "targetLevel": 80,
         "attack": "Database-1",
         "priority": "HIGH",
         "text": "Restore Database-1 (health 42%) before the next attack lands.",
@@ -346,6 +352,7 @@
       {
         "defenseKey": "",
         "defense": "Recovery",
+        "targetLevel": 80,
         "attack": "Database-2",
         "priority": "HIGH",
         "text": "Restore Database-2 (health 46%) before the next attack lands.",

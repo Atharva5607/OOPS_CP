@@ -2,7 +2,7 @@
 SENTINEL  |  Executive Summary Report
 ================================================================
 Organization : Northwind Financial
-Generated    : 2026-10-30 20:10:58
+Generated    : 2026-12-03 02:37:00
 
 Security score : 63.1 / 100  [#############.......]
 Threat level   : MODERATE
@@ -12,13 +12,13 @@ Assets         : 10 (average health 85.8%)
 
 Defenses
 ----------------------------------------------------------------
-Firewall              ON   70  %
-Intrusion Detection   OFF  50  %
-Antivirus             ON   60  %
-Multi-Factor Auth     ON   65  %
-Encryption            OFF  50  %
-Awareness Training    OFF  50  %
-Backup System         OFF  50  %
+Firewall              ON   70%
+Intrusion Detection   OFF  50%
+Antivirus             ON   60%
+Multi-Factor Auth     ON   65%
+Encryption            OFF  50%
+Awareness Training    OFF  50%
+Backup System         OFF  50%
 
 Simulation statistics
 ----------------------------------------------------------------

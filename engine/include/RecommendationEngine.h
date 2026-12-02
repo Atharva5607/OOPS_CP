@@ -8,11 +8,13 @@
 
 struct Recommendation : public IJsonSerializable {
     std::string defenseKey, defenseName, attackName, priority, text;
+    int targetLevel = 80;
     double from = 0, to = 0;
 
     std::string toJson() const override {
-        return JsonObject().add("defenseKey", defenseKey).add("defense", defenseName).add("attack", attackName)
-            .add("priority", priority).add("text", text).add("from", roundTo(from, 1)).add("to", roundTo(to, 1)).str();
+        return JsonObject().add("defenseKey", defenseKey).add("defense", defenseName).add("targetLevel", targetLevel)
+            .add("attack", attackName).add("priority", priority).add("text", text)
+            .add("from", roundTo(from, 1)).add("to", roundTo(to, 1)).str();
     }
 };
 
@@ -28,21 +30,50 @@ public:
         best.attackName = attack.name();
         best.from = best.to = before;
         for (const Defense* d : org.defenses()) {
+            if (d->enabled() && d->level() >= 100) continue;
             Organization trial(org);
-            const int target = std::max(d->level(), 80);
+            const int target = (d->enabled() && d->level() >= 80) ? 100 : std::max(d->level(), 80);
             trial.findDefense(d->key())->configure(true, target);
             const double after = trial.defenseAgainst(attack);
-            if (after - before > best.to - best.from + 0.5) {
+            if (after - before >= 2.0 && after - before > best.to - best.from + 0.2) {
                 best.defenseKey = d->key();
                 best.defenseName = d->name();
+                best.targetLevel = target;
                 best.from = before;
                 best.to = after;
                 best.text = std::string(d->enabled() ? "Raise " : "Enable ") + d->name() + " to " + std::to_string(target) +
                             "% - protection against " + attack.name() + " rises from " + fmt(before) + "% to " + fmt(after) + "%.";
             }
         }
-        if (best.defenseKey.empty())
-            best.text = "Existing defenses already give strong coverage against " + attack.name() + " (" + fmt(before) + "%).";
+        // When block coverage is saturated below 85% (e.g. Zero-Day's signature bypass), recommend post-breach damage mitigation (Backups / Encryption).
+        if (best.defenseKey.empty() && before < 85.0) {
+            const double mitBefore = org.damageMitigation() * 100.0;
+            double bestMit = mitBefore;
+            for (const Defense* d : org.defenses()) {
+                if (d->enabled() && d->level() >= 100) continue;
+                Organization trial(org);
+                const int target = (d->enabled() && d->level() >= 80) ? 100 : std::max(d->level(), 80);
+                trial.findDefense(d->key())->configure(true, target);
+                const double mitAfter = trial.damageMitigation() * 100.0;
+                if (mitAfter - mitBefore >= 8.0 && mitAfter > bestMit + 0.5) {
+                    bestMit = mitAfter;
+                    best.defenseKey = d->key();
+                    best.defenseName = d->name();
+                    best.targetLevel = target;
+                    best.from = before;
+                    best.to = trial.defenseAgainst(attack);
+                    best.text = std::string(d->enabled() ? "Raise " : "Enable ") + d->name() + " to " + std::to_string(target) +
+                                "% - cuts post-breach damage absorbed from " + fmt(mitBefore) + "% to " + fmt(mitAfter) + "%.";
+                }
+            }
+        }
+        if (best.defenseKey.empty()) {
+            if (attack.defenseBypass() >= 0.25 && before < 70.0)
+                best.text = "Defenses maxed for " + attack.name() + " (" + fmt(before) + "% — " + fmt(attack.defenseBypass() * 100.0) +
+                            "% evades signature controls; raise Policy Level in Organization to lower exposure).";
+            else
+                best.text = "Existing defenses already give strong coverage against " + attack.name() + " (" + fmt(before) + "%).";
+        }
         best.priority = before < 35 ? "HIGH" : (before < 55 ? "MEDIUM" : "LOW");
         return best;
     }
